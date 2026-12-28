@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101110">
+<title>DirtyShot for Mac · Ring Labs</title>
+<meta name="description" content="A native, open-source Mac screenshot tool. Capture an area, pin a reference, redact text or record a clip. Built with Swift and Rust.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='11' fill='%23141516'/%3E%3Cpath d='M10 20V10H20M38 28V38H28' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='24' cy='24' r='7' fill='%23ff511e'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark;--ink:#101110;--light:#f6f5ec;--fire:#ff5928;--dim:#b3b4ac;--line:#ffffff29;--margin:clamp(24px,6vw,136px);--mono:ui-monospace,"SF Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--light);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+button,a{touch-action:manipulation}
+button{font:inherit;color:inherit;border:0;cursor:pointer;background:none}
+a:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--fire);outline-offset:6px}
+svg{flex-shrink:0;vertical-align:middle}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:0 var(--margin)}
+header{height:92px;position:absolute;top:0;left:0;right:0;z-index:3}
+nav,.brand,.actions,.cta,.demo-controls,.how{display:flex;align-items:center}
+.brand{font-size:19px;font-weight:650;letter-spacing:-.06em;gap:9px}
+nav{font-size:14px;font-weight:510;gap:32px}
+nav a:hover,footer a:hover,.how:hover{color:var(--fire)}
+.hero{min-height:calc(100svh - 1px);display:grid;grid-template-columns:47% 53%;position:relative;align-items:center;padding:120px 0 86px;overflow:hidden}
+.copy{position:relative;z-index:1;margin-left:var(--margin);pointer-events:none}
+.copy a,.copy button{pointer-events:auto}
+.eyebrow,.meta,.try,.status,footer{font:12px/1.45 var(--mono);color:var(--dim)}
+.eyebrow,.try{text-transform:uppercase;letter-spacing:.11em}
+.eyebrow:before{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;background:var(--fire);margin:0 10px 2px 0}
+h1{margin:18px 0 25px;font-size:clamp(74px,9.4vw,206px);line-height:.99;letter-spacing:-.093em;font-weight:630;margin-left:-.055em}
+.lede{margin:0;font-size:clamp(19px,1.65vw,32px);line-height:1.35;letter-spacing:-.036em;color:#d7d7d0;max-width:19em}
+.actions{margin-top:39px;gap:26px;flex-wrap:wrap}
+.cta{font-size:16px;font-weight:630;letter-spacing:-.027em;background:var(--light);color:var(--ink);padding:15px 21px;border-radius:12px;gap:10px;transition:background .2s,transform .2s}
+.cta:hover{background:white;transform:translateY(-2px)}
+.how{gap:8px;font-size:15px;font-weight:520}
+.meta{margin-top:17px;font-size:11px;letter-spacing:.005em}
+.scene{position:absolute;inset:0 0 0 40%;isolation:isolate;overflow:hidden;user-select:none}
+#surface{width:100%;height:100%;display:block;touch-action:pan-y}
+.scene:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#101110 0%,transparent 26%),linear-gradient(180deg,#101110 0%,transparent 17%,transparent 80%,#101110 100%);z-index:1}
+#frame{position:absolute;cursor:move;touch-action:none;z-index:2;outline:1px solid #ffffffe6;box-shadow:0 0 0 240vmax #10111038;left:26%;width:60%;height:44%;top:27%}
+#frame:active{cursor:grabbing}
+.grip{height:9px;width:9px;border-radius:50%;background:#fff;box-shadow:0 1px 4px #0007;position:absolute}
+.grip:nth-child(1){top:-5px;left:-5px}.grip:nth-child(2){top:-5px;right:-5px}.grip:nth-child(3){bottom:-5px;left:-5px}.grip:nth-child(4){bottom:-5px;right:-5px}
+.status{color:white;position:absolute;top:-35px;left:50%;transform:translateX(-50%);background:#111b;padding:4px 9px;border-radius:5px;white-space:nowrap;font-size:11px}
+.demo-controls{position:absolute;left:50%;bottom:-72px;transform:translateX(-50%);border:1px solid #ffffff38;box-shadow:0 8px 30px #0006,inset 0 1px 0 #ffffff14;background:#222323e8;backdrop-filter:blur(24px);border-radius:15px;padding:5px;gap:3px;cursor:auto}
+.demo-controls button{padding:10px 13px;border-radius:10px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:530;white-space:nowrap}
+.demo-controls button:hover{background:#ffffff1f}
+button#snap{background:var(--fire);color:#120f0a}
+button#snap:hover{background:#ff7748}
+.try{position:absolute;bottom:5%;left:56%;transform:translateX(-50%);z-index:2;white-space:nowrap;letter-spacing:.05em;text-transform:none;font-size:11px;color:#c6c6c0}
+#shortcuts{padding:98px var(--margin) 110px;border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1.25fr;gap:9vw;background:#151614}
+h2{font-size:clamp(42px,5vw,86px);letter-spacing:-.074em;line-height:1.04;margin:0 0 19px;font-weight:580}
+.info p{color:var(--dim);max-width:24em;letter-spacing:-.015em;font-size:17px}
+dl{margin:0}
+dl div{display:flex;justify-content:space-between;align-items:center;padding:17px 0;border-bottom:1px solid var(--line);gap:20px}
+dl div:first-child{border-top:1px solid var(--line)}
+dt{font-size:17px;letter-spacing:-.026em}
+dd{margin:0;display:flex;gap:6px}
+kbd{border:1px solid #ffffff38;background:#242523;padding:3px 7px;border-radius:6px;min-width:30px;text-align:center;font:15px/1.5 var(--mono)}
+footer{padding-block:32px;flex-wrap:wrap}
+@media(max-width:840px){
+header{height:72px}nav{gap:18px}nav a:first-child{display:none}
+.hero{display:flex;flex-direction:column;align-items:stretch;min-height:0;padding:112px 0 0}
+.copy{margin:0 var(--margin)}h1{font-size:clamp(64px,17.6vw,130px);margin:11px 0 16px}.lede{max-width:22em}
+.eyebrow{font-size:10px}.actions{gap:18px;margin-top:25px}.cta{padding:13px 16px;font-size:15px}
+.scene{position:relative;inset:auto;height:clamp(380px,90vw,580px);margin-top:4px}
+.scene:after{background:linear-gradient(#101110,transparent 16%,transparent 75%,#101110)}
+#frame{width:70%;height:47%;left:15%;top:18%}
+.try{left:50%;font-size:10px}
+#shortcuts{display:block;padding:64px var(--margin)}.info{margin-bottom:34px}footer{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <a class="brand" href="https://ringlabs.dev" aria-label="Ring Labs home">
+ <svg viewBox="0 0 40 40" width="34" height="34" fill="none" aria-hidden="true"><path d="M5 15V7Q5 5 7 5H15M35 25V33Q35 35 33 35H25" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/><circle cx="20" cy="20" r="7.4" fill="#ff5928"/></svg>Ring Labs</a>
+ <nav><a href="#shortcuts">Shortcuts</a><a href="https://github.com/ringgroup/dirtyshot">GitHub ↗</a></nav>
+</header>
+<main>
+ <section class="hero">
+  <div class="copy">
+   <div class="eyebrow">Open source &nbsp; / &nbsp; macOS</div>
+   <h1>DirtyShot</h1>
+   <p class="lede">Grab a screenshot. Mark it up, pin it, or drag it straight into your work.</p>
+   <div class="actions">
+    <a class="cta" id="download" href="https://github.com/ringgroup/dirtyshot/archive/refs/heads/main.zip"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download source</span></a>
+    <a class="how" href="https://github.com/ringgroup/dirtyshot#build-on-a-mac">Build on a Mac ↗</a>
+   </div>
+   <div class="meta" id="version">macOS 15+ &nbsp; · &nbsp; Swift + Rust &nbsp; · &nbsp; MIT</div>
+  </div>
+  <div class="scene" aria-label="Interactive illustration of a screenshot selection">
+   <canvas id="surface" aria-hidden="true"></canvas>
+   <div id="frame" role="group" tabindex="0" aria-label="Move this selection by dragging or pressing the arrow keys">
+    <i class="grip"></i><i class="grip"></i><i class="grip"></i><i class="grip"></i>
+    <span class="status" id="size"></span>
+    <div class="demo-controls">
+     <button id="reset" aria-label="Reset selection" title="Reset selection"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></svg></button>
+     <button id="copy" title="Copy selected artwork"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16q-2 0-2-3V6q0-3 3-3h7q3 0 3 2"/></svg>Copy</button>
+     <button id="snap">Save PNG</button>
+    </div>
+   </div>
+   <div class="try" aria-live="polite">Try it here. Drag the frame over the landscape.</div>
+  </div>
+ </section>
+ <section id="shortcuts">
+  <div class="info">
+   <h2>At your<br>fingertips.</h2>
+   <p>Open DirtyShot in the menu bar or use a shortcut. Hold the pointer over a preview to keep it around. Double-click to edit.</p>
+   <p>Recognition runs on your Mac. Up to eight recent shots stay in memory until you clear them or quit.</p>
+  </div>
+  <dl>
+   <div><dt>Capture area</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>4</kbd></dd></div>
+   <div><dt>Capture window</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>5</kbd></dd></div>
+   <div><dt>Capture display</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>3</kbd></dd></div>
+   <div><dt>Copy text or QR code</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>2</kbd></dd></div>
+   <div><dt>Scrolling capture</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>6</kbd></dd></div>
+   <div><dt>Record an area</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>7</kbd></dd></div>
+  </dl>
+ </section>
+</main>
+<footer><span>© 2026 Ring Labs</span><a href="https://github.com/ringgroup/dirtyshot/issues">Report an issue ↗</a><a href="https://github.com/ringgroup/dirtyshot/blob/main/LICENSE">MIT License ↗</a></footer>
+<script>
+const find=id=>document.getElementById(id);
+const canvas=find("surface"), frame=find("frame"), caption=document.querySelector(".try");
+const ctx=canvas.getContext("2d"), hint=caption.textContent;
+let start, timer;
+function landscape(){
+ const W=canvas.clientWidth, H=canvas.clientHeight, s=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.round(W*s);canvas.height=Math.round(H*s);
+ ctx.scale(s,s);ctx.fillStyle="#101110";ctx.fillRect(0,0,W,H);
+ let seed=1314;
+ function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
+ const mobile=innerWidth<=840, cx=W*(mobile?.56:.64),cy=H*(mobile?.39:.442),r=Math.min(W*.173,H*.164);
+ for(let i=0;i<W*H*.0013;i++){
+   ctx.fillStyle="rgba(251,246,230,"+(.13+random()*.5)+")";ctx.fillRect(random()*W,random()*H*.63,random()*1.6,1)
+ }
+ ctx.save();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.clip();
+ const sun=ctx.createLinearGradient(0,cy-r,0,cy+r);sun.addColorStop(0,"#ff6e32");sun.addColorStop(.8,"#ff3d0a");sun.addColorStop(1,"#d12e06");
+ ctx.fillStyle=sun;ctx.fillRect(cx-r,cy-r,r*2,r*2);
+ for(let i=0;i<r*r*1.2;i++){ctx.fillStyle=random()>.5?"rgba(20,8,0,.14)":"rgba(255,220,120,.18)";ctx.fillRect(cx-r+random()*r*2,cy-r+random()*r*2,1.3,.9)}
+ ctx.restore();
+ // Draw the terrain from back to front, occluding the curves behind each ridge.
+ for(let j=0;j<94;j++){
+  const z=j/93;
+  ctx.beginPath();
+  for(let x=-4;x<=W+4;x+=2){
+   const u=x/W, v=u*9.2+z*2.4;
+   const ridges=.078*Math.cos(v+2.1*z)+.028*Math.sin(2.36*v-3.1*z)+.018*Math.cos(3.61*v+z*6.5)+.008*Math.sin(v*7.35-7*z)+.0026*Math.sin(v*18+z*9);
+   const y=H*((mobile?.396:.472)+.53*z+ridges*(.75+.28*Math.sin(z*4+1))+.045*Math.sin(8*z-3*u));
+   ctx.lineTo(x,y)
+  }
+  ctx.lineTo(W+4,H+4);ctx.lineTo(-4,H+4);ctx.closePath();ctx.fillStyle="#101110";ctx.fill();
+  ctx.strokeStyle="rgba(247,245,221,"+(.35+.45*Math.pow(Math.cos(j*.064),2))+")";
+  ctx.lineWidth=.88+z*.55;ctx.stroke()
+ }
+ frame.style.left=frame.style.top="";showSize();
+}
+function bounds(){
+ const a=canvas.getBoundingClientRect(),b=frame.getBoundingClientRect();
+ return [Math.round((b.left-a.left)*canvas.width/a.width),Math.round((b.top-a.top)*canvas.height/a.height),Math.round(b.width*canvas.width/a.width),Math.round(b.height*canvas.height/a.height)]
+}
+function showSize(){const [,,w,h]=bounds();find("size").textContent=w+" × "+h}
+function move(x,y){
+ frame.style.left=Math.max(innerWidth>840?canvas.clientWidth*.14:8,Math.min(canvas.clientWidth-frame.offsetWidth-12,x))+"px";
+ frame.style.top=Math.max(48,Math.min(canvas.clientHeight-frame.offsetHeight-103,y))+"px"
+}
+frame.onpointerdown=e=>{if(e.target.closest("button")||e.button!==0)return;start=[e.clientX-frame.offsetLeft,e.clientY-frame.offsetTop];frame.setPointerCapture(e.pointerId)};
+frame.onpointermove=e=>{if(start)move(e.clientX-start[0],e.clientY-start[1])};
+frame.onpointerup=frame.onlostpointercapture=frame.onpointercancel=()=>{start=null};
+frame.onkeydown=e=>{const p={ArrowUp:[0,-8],ArrowDown:[0,8],ArrowLeft:[-8,0],ArrowRight:[8,0]}[e.key];if(!p)return;e.preventDefault();move(frame.offsetLeft+p[0],frame.offsetTop+p[1])};
+function notice(msg){clearTimeout(timer);caption.textContent=msg;timer=setTimeout(()=>caption.textContent=hint,3000)}
+function crop(){
+ const [x,y,w,h]=bounds(),out=document.createElement("canvas");out.width=w;out.height=h;
+ out.getContext("2d").drawImage(canvas,x,y,w,h,0,0,w,h);
+ return new Promise((resolve,reject)=>out.toBlob(blob=>blob?resolve(blob):reject(), "image/png"))
+}
+find("reset").onclick=()=>{frame.style.left=frame.style.top="";notice("Selection reset.")};
+find("snap").onclick=async()=>{try{const link=document.createElement("a");link.download="DirtyShot-Landscape.png";link.href=URL.createObjectURL(await crop());link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);notice("Your PNG is ready.")}catch{notice("Unable to save the crop.")}};
+find("copy").onclick=async()=>{try{await navigator.clipboard.write([new ClipboardItem({"image/png":crop()})]);notice("Copied the selected landscape.")}catch{notice("Clipboard unavailable. Use Save PNG.")}};
+new ResizeObserver(landscape).observe(canvas);
+landscape();
+</script>
+</body>
+</html>
