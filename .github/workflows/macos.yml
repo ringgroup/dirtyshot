@@ -25,6 +25,9 @@ jobs:
           ditto -x -k DirtyShot-*.zip "$RUNNER_TEMP"
           codesign --verify --strict "$RUNNER_TEMP/DirtyShot.app"
           "$RUNNER_TEMP/DirtyShot.app/Contents/MacOS/DirtyShot" --smoke-test
+      - name: Exercise the Mac interface and on-device recognition
+        timeout-minutes: 3
+        run: make -f Tests/MacChecks.mk check-mac
       - uses: actions/upload-artifact@v4
         with:
           name: DirtyShot-macOS
