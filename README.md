@@ -1,0 +1,67 @@
+# DirtyShot
+
+A native, open-source screenshot and recording utility for macOS. Grab a region, mark it up, and drop the result into another app. DirtyShot lives in the menu bar and keeps your captures on your Mac.
+
+[Try the interactive crop demo](https://dirtyshot.vercel.app) · [Build on a Mac](#build-on-a-mac) · [Report a bug](https://github.com/ringgroup/dirtyshot/issues)
+
+## First capture
+
+Press **Option + Command + 4** and drag across one display. The first capture may ask for Screen & System Audio Recording access. After changing that setting, relaunch DirtyShot if macOS requests it. To try editing without screen access, select **Open Image** in the menu bar.
+
+The thumbnail stays visible for nine seconds. Hover to keep it around. Drag the picture into another app that accepts image data. Double-click to edit. Use the controls to copy, save, read text, pin, or discard it.
+
+| Action | Shortcut |
+| --- | --- |
+| Select an area | ⌥⌘4 |
+| Select a window | ⌥⌘5 |
+| Capture the display under the pointer | ⌥⌘3 |
+| Copy text and QR or barcode contents | ⌥⌘2 |
+| Start or finish a scrolling shot | ⌥⌘6 |
+| Start or finish an MP4 recording | ⌥⌘7 |
+
+If another utility owns a shortcut, use the corresponding menu item. **Esc** cancels region selection. **Capture Last Area** repeats the last ordinary area shot.
+
+## Markup
+
+Choose an arrow, outline, freehand line, highlight, step number, text, opaque redaction, or crop. Undo with ⌘Z and redo with ⇧⌘Z. **Done** replaces the original entry in Recent Shots with a flattened result. Redactions overwrite pixels in the exported PNG. Copies saved, pinned, dragged, or placed on the clipboard before editing remain unchanged.
+
+## Scrolling and recording
+
+Select only the moving content. Leave fixed toolbars and headers outside the rectangle, scroll down in small increments, then press ⌥⌘6 again. The app compares overlapping frames and skips uncertain matches. If a seam is missed, scroll back slowly. This early implementation handles vertical scrolling in one direction, up to two minutes, 32,000 pixels in height or 48 megapixels. Review the result before relying on it.
+
+For video, select the area, choose the destination, then press Record. Finish with the floating stop control or ⌥⌘7. System audio is off by default. Turn it on in the menu before starting a recording. The microphone and camera are never requested. The MP4 uses H.264 and targets 30 fps.
+
+## Build on a Mac
+
+Use macOS 15 or later, Xcode 16 or newer or the corresponding Command Line Tools, and a recent stable Rust compiler targeting the same architecture as your Mac. No third-party Swift packages or Rust crates are required.
+
+```sh
+git clone https://github.com/ringgroup/dirtyshot.git
+cd dirtyshot
+make test
+make run
+```
+
+`make zip` packages the native architecture in `.build/`. The default build is locally ad-hoc signed. It has no Apple Developer ID signature or notarization. macOS may block a downloaded build. Building from source is the recommended installation path.
+
+## Privacy and storage
+
+DirtyShot uses ScreenCaptureKit, the macOS window picker, and Vision. No cloud service, telemetry SDK, or account is involved. Recent Shots holds up to eight images in memory, subject to a memory budget. Clearing the list or quitting discards history. Closing a preview simply dismisses it. The native window picker briefly writes a PNG to a private temporary directory. Video recordings use a temporary MP4 in the destination folder until finalization.
+
+## Code map
+
+| Component | Responsibility |
+| --- | --- |
+| Core/lib.rs and Core/Bridge.h | Frame alignment, opaque covers, C interface and Rust unit tests |
+| Sources/Capture.swift | Display selection, screen capture, scrolling loop and MP4 recorder |
+| Sources/Pixels.swift | RGBA buffers, frame assembly, OCR, barcodes and recent images |
+| Sources/Markup.swift | Native drawing, undo, crop and export |
+| Sources/Overlay.swift | Hover, drag, floating previews and pins |
+| Sources/App.swift | Menu, permissions, routing, shortcuts and save panels |
+| Tests/Tests.swift | Synthetic frame, redaction, crop, PNG, drawing and history checks |
+
+## Status
+
+Early preview. Live multi-monitor selection, permissions, scrolling behavior, and movie finalization still need testing on different Macs. There is no cloud sharing, video timeline or automatic horizontal stitching.
+
+DirtyShot is an independent implementation by Ring Labs. The [MIT license](LICENSE) covers the code in this repository.

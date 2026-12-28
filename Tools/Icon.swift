@@ -43,3 +43,23 @@ for side in [16, 32, 128, 256, 512] {
         try bitmap.representation(using: .png, properties: [:])!.write(to: base.appendingPathComponent(filename))
     }
 }
+
+// Assemble the PNG representations directly so packaging works in headless builds.
+func field(_ length: Int) -> Data {
+    var n = UInt32(length).bigEndian
+    return withUnsafeBytes(of: &n) { Data($0) }
+}
+let icons = [("icp4", "16x16"), ("ic11", "16x16@2x"), ("icp5", "32x32"),
+             ("ic12", "32x32@2x"), ("ic07", "128x128"), ("ic13", "128x128@2x"),
+             ("ic08", "256x256"), ("ic14", "256x256@2x"), ("ic09", "512x512"),
+             ("ic10", "512x512@2x")]
+var payload = Data()
+for (key, suffix) in icons {
+    let file = base.appendingPathComponent("icon_" + suffix + ".png")
+    let image = try Data(contentsOf: file)
+    payload.append(Data(key.utf8))
+    payload.append(field(image.count + 8))
+    payload.append(image)
+}
+let output = Data("icns".utf8) + field(payload.count + 8) + payload
+try output.write(to: base.deletingLastPathComponent().appendingPathComponent("DirtyShot.icns"))

@@ -1,8 +1,8 @@
 SHELL := /bin/bash
 ARCH := $(shell uname -m)
 export MACOSX_DEPLOYMENT_TARGET := 15.0
-APP := .build/DirtyShot.app
-BIN := $(APP)/Contents/MacOS/DirtyShot
+BIN := .build/DirtyShot
+ARCHIVE := .build/DirtyShot-$(ARCH).zip
 LIB := .build/libdirtyshot_core.a
 SOURCES := $(wildcard Sources/*.swift)
 # Some Command Line Tools upgrades leave two definitions of SwiftBridging.
@@ -19,7 +19,7 @@ RUST_FLAGS := --edition=2021 -O
 SIGN_IDENTITY ?= -
 
 .PHONY: all test run zip clean
-all: $(BIN)
+all: $(ARCHIVE)
 
 .build:
 	mkdir -p .build
@@ -34,16 +34,26 @@ $(LIB): Core/lib.rs | .build
 .build/DirtyShot.icns: Tools/Icon.swift | .build .build/compat.yaml
 	swiftc $(COMPAT) -target $(ARCH)-apple-macosx15.0 -module-cache-path .build/swift $< -o .build/icon
 	.build/icon
-	iconutil --convert icns --output $@ .build/DirtyShot.iconset
+	test -s $@
 
-$(BIN): $(SOURCES) Core/Bridge.h $(LIB) Info.plist .build/DirtyShot.icns
-	mkdir -p $(APP)/Contents/{MacOS,Resources}
-	cp Info.plist $(APP)/Contents/
-	cp .build/DirtyShot.icns $(APP)/Contents/Resources/
-	cp LICENSE $(APP)/Contents/Resources/
+$(BIN): $(SOURCES) Core/Bridge.h $(LIB) Makefile
 	swiftc $(SWIFT_FLAGS) -O $(SOURCES) $(LIB) -Xlinker -dead_strip -o $@
-	codesign --force --options runtime --sign "$(SIGN_IDENTITY)" $(APP)
-	codesign --verify --strict $(APP)
+
+# File providers can attach Finder metadata to a bundle in Documents.
+# Sign and archive in a fresh staging directory on a local volume instead.
+$(ARCHIVE): $(BIN) Info.plist .build/DirtyShot.icns LICENSE
+	@set -eu; \
+	stage=$$(mktemp -d "$${TMPDIR:-/tmp}/dirtyshot.XXXXXXXX"); \
+	trap 'rm -rf "$$stage"' EXIT; \
+	app="$$stage/DirtyShot.app"; \
+	mkdir -p "$$app/Contents/MacOS" "$$app/Contents/Resources"; \
+	cp -X Info.plist "$$app/Contents/"; \
+	cp -X .build/DirtyShot.icns LICENSE "$$app/Contents/Resources/"; \
+	cp -X $(BIN) "$$app/Contents/MacOS/"; \
+	codesign --force --options runtime --sign "$(SIGN_IDENTITY)" "$$app"; \
+	codesign --verify --strict "$$app"; \
+	ditto -c -k --keepParent --norsrc "$$app" "$$stage/DirtyShot.zip"; \
+	mv "$$stage/DirtyShot.zip" "$@"
 
 test: $(LIB) | .build/compat.yaml
 	rustc $(RUST_FLAGS) --test Core/lib.rs -o .build/core-tests
@@ -52,10 +62,12 @@ test: $(LIB) | .build/compat.yaml
 	.build/native-tests
 
 run: all
-	open $(APP)
+	@set -eu; \
+	dest=$$(mktemp -d "$${TMPDIR:-/tmp}/dirtyshot-run.XXXXXXXX"); \
+	ditto -x -k "$(ARCHIVE)" "$$dest"; \
+	open "$$dest/DirtyShot.app"
 
-zip: all
-	ditto -c -k --keepParent --norsrc $(APP) .build/DirtyShot-$(ARCH).zip
+zip: $(ARCHIVE)
 
 clean:
 	rm -rf .build
