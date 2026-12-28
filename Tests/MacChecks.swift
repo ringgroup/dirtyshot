@@ -115,10 +115,19 @@ enum MacChecks {
         let window = NSWindow(contentRect: box, styleMask: .borderless, backing: .buffered, defer: false)
         window.level = .floating
         window.orderFrontRegardless()
-        for i in 0..<100 {
-            window.backgroundColor = i % 2 == 0 ? .red : .blue
+        let folder = URL(fileURLWithPath: CommandLine.arguments[2], isDirectory: true)
+        let pattern = RowPattern(frame: NSRect(origin: .zero, size: box.size))
+        for i in 0..<300 {
+            if FileManager.default.fileExists(atPath: folder.appendingPathComponent("pattern").path) {
+                if window.contentView !== pattern { window.contentView = pattern }
+                pattern.offset = FileManager.default.fileExists(atPath: folder.appendingPathComponent("scroll").path) ? 72 : 0
+                pattern.needsDisplay = true
+            } else {
+                window.backgroundColor = i % 4 < 2 ? .red : .blue
+                if i % 6 == 0 { NSSound.beep() }
+            }
             window.display()
-            try await Task.sleep(nanoseconds: 200_000_000)
+            try await Task.sleep(nanoseconds: 100_000_000)
         }
     }
 
@@ -131,7 +140,10 @@ enum MacChecks {
         }
         let helper = Process()
         helper.executableURL = Bundle.main.executableURL
-        helper.arguments = ["--fixture"]
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        helper.arguments = ["--fixture", folder.path]
         try helper.run()
         defer { if helper.isRunning { helper.terminate() } }
         try await Task.sleep(nanoseconds: 1_500_000_000)
@@ -144,11 +156,16 @@ enum MacChecks {
         guard max(r, b) > 175 && g < 135 && min(r, b) < 155 && pixels.width * 5 == pixels.height * 8
         else { throw ShotError.fail("Unexpected sample region") }
         print("PASS   ScreenCaptureKit captured a test pattern")
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".mp4")
-        defer { try? FileManager.default.removeItem(at: url) }
+        try await checkVideo(region, folder: folder, sound: false)
+        try await checkVideo(region, folder: folder, sound: true)
+        try await checkScroll(region, folder: folder)
+    }
+
+    static func checkVideo(_ region: Region, folder: URL, sound: Bool) async throws {
+        let url = folder.appendingPathComponent(UUID().uuidString + ".mp4")
         let recorder = Recorder()
         var result: Result<URL, Error>?
-        await recorder.start(region, at: url, audio: false) { result = $0 }
+        await recorder.start(region, at: url, audio: sound) { result = $0 }
         try await Task.sleep(nanoseconds: 2_000_000_000)
         recorder.stop()
         recorder.stop()
@@ -158,7 +175,52 @@ enum MacChecks {
         let duration = try await movie.load(.duration)
         let video = try await movie.loadTracks(withMediaType: .video)
         let audio = try await movie.loadTracks(withMediaType: .audio)
-        precondition(duration.seconds > 0 && video.count == 1 && audio.isEmpty)
-        print("PASS   MP4 contains video, has positive duration and no audio")
+        guard duration.seconds > 0, video.count == 1, audio.count == (sound ? 1 : 0)
+        else { throw ShotError.fail("Unexpected MP4 duration or track count for system audio \(sound)") }
+        let reader = AVAssetImageGenerator(asset: movie)
+        let (frame, _) = try await reader.image(at: .zero)
+        let pixels = try Pixels(frame)
+        guard max(pixels.bytes[0], pixels.bytes[2]) > 155 && pixels.bytes[1] < 135
+        else { throw ShotError.fail("The recorded movie did not decode to the sample colors") }
+        print("PASS   decoded MP4 test pattern and verified \(audio.count) system audio tracks")
+    }
+
+    static func checkScroll(_ region: Region, folder: URL) async throws {
+        let start = folder.appendingPathComponent("pattern")
+        let scroll = folder.appendingPathComponent("scroll")
+        try Data().write(to: start)
+        try await Task.sleep(nanoseconds: 600_000_000)
+        let first = try Pixels(await region.screenshot())
+        let scroller = Scroller()
+        let timeout = Task {
+            try await Task.sleep(nanoseconds: 4_000_000_000)
+            await scroller.stop()
+        }
+        defer { timeout.cancel() }
+        let image = try await scroller.run(region) { _ in
+            if !FileManager.default.fileExists(atPath: scroll.path) { try? Data().write(to: scroll) }
+        }
+        guard let image else { throw ShotError.fail("Empty scrolling capture") }
+        let second = try Pixels(await region.screenshot())
+        let result = try Pixels(image)
+        let delta = first.height * 72 / 200
+        guard result.height == first.height + delta,
+              result.bytes == first.bytes + second.bytes.suffix(delta * first.width * 4)
+        else { throw ShotError.fail("Scrolling capture lost or repeated rows") }
+        print("PASS   real scrolling capture matches every expected pixel across the seam")
+    }
+}
+
+// Nonperiodic rows make a repeated or skipped line detectable at either scale.
+final class RowPattern: NSView {
+    var offset = 0
+    override var isFlipped: Bool { true }
+    override func draw(_ dirtyRect: NSRect) {
+        for y in 0..<Int(bounds.height) {
+            let row = y + offset
+            let value = (row * row * 13 + row * 71) % 251
+            NSColor(white: CGFloat(value)/250, alpha: 1).setFill()
+            NSRect(x: 0, y: CGFloat(y), width: bounds.width, height: 1).fill()
+        }
     }
 }
