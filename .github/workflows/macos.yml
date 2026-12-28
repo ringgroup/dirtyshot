@@ -1,0 +1,27 @@
+name: macOS build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['website/**', '*.md']
+  pull_request:
+    paths-ignore: ['website/**', '*.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test capture processing
+        run: make test
+      - name: Build and verify the application
+        run: make zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DirtyShot-macOS
+          path: .build/DirtyShot-*.zip
+          if-no-files-found: error
