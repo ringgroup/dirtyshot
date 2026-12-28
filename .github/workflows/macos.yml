@@ -2,7 +2,7 @@ name: macOS build
 on:
   push:
     branches: [main]
-    paths-ignore: ['website/**', '*.md']
+    paths-ignore: ['website/**', '*.md', 'PREVIEW', '.github/workflows/preview.yml', '.github/workflows/macos.yml']
   pull_request:
     paths-ignore: ['website/**', '*.md']
   workflow_dispatch:

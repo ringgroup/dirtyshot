@@ -60,6 +60,10 @@ DirtyShot uses ScreenCaptureKit, the macOS window picker, and Vision. No cloud s
 | Sources/App.swift | Menu, permissions, routing, shortcuts and save panels |
 | Tests/Tests.swift | Synthetic frame, redaction, crop, PNG, drawing and history checks |
 
+## Preview builds
+
+The Mac workflow tests changes and packages the app. Maintainers can publish a GitHub prerelease by changing the `PREVIEW` file on main to a new tag in the form `v0.1.0-alpha.1`. The preview workflow runs the tests and a menu startup check, verifies the extracted bundle, and attaches an Apple silicon ZIP and checksum file. Regular code pushes do not publish releases.
+
 ## Status
 
 Early preview. Live multi-monitor selection, permissions, scrolling behavior, and movie finalization still need testing on different Macs. There is no cloud sharing, video timeline or automatic horizontal stitching.
