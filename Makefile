@@ -18,7 +18,7 @@ SWIFT_FLAGS := $(COMPAT) -swift-version 5 -target $(ARCH)-apple-macosx15.0 -modu
 RUST_FLAGS := --edition=2021 -O
 SIGN_IDENTITY ?= -
 
-.PHONY: all test run zip clean
+.PHONY: all test run zip dmg clean
 all: $(ARCHIVE)
 
 .build:
@@ -31,8 +31,8 @@ all: $(ARCHIVE)
 $(LIB): Core/lib.rs | .build
 	rustc $(RUST_FLAGS) --crate-type staticlib --crate-name dirtyshot_core -C panic=abort $< -o $@
 
-.build/DirtyShot.icns: Tools/Icon.swift | .build .build/compat.yaml
-	swiftc $(COMPAT) -target $(ARCH)-apple-macosx15.0 -module-cache-path .build/swift $< -o .build/icon
+.build/DirtyShot.icns: Tools/Icon.swift Sources/Brand.swift | .build .build/compat.yaml
+	swiftc $(COMPAT) -target $(ARCH)-apple-macosx15.0 -module-cache-path .build/swift -parse-as-library $^ -o .build/icon
 	.build/icon
 	test -s $@
 
@@ -58,7 +58,7 @@ $(ARCHIVE): $(BIN) Info.plist .build/DirtyShot.icns LICENSE
 test: $(LIB) | .build/compat.yaml
 	rustc $(RUST_FLAGS) --test Core/lib.rs -o .build/core-tests
 	.build/core-tests
-	swiftc $(SWIFT_FLAGS) Sources/Pixels.swift Sources/Markup.swift Sources/RecordingPhase.swift Tests/Tests.swift $(LIB) -o .build/native-tests
+	swiftc $(SWIFT_FLAGS) Sources/Pixels.swift Sources/Markup.swift Sources/RecordingPhase.swift Sources/AreaShortcut.swift Tests/AreaShortcutTests.swift Tests/Tests.swift $(LIB) -o .build/native-tests
 	.build/native-tests
 
 run: all
@@ -68,6 +68,9 @@ run: all
 	open "$$dest/DirtyShot.app"
 
 zip: $(ARCHIVE)
+
+dmg: $(ARCHIVE)
+	bash Tools/package-dmg.sh "$(ARCHIVE)" ".build/DirtyShot-$(ARCH).dmg"
 
 clean:
 	rm -rf .build

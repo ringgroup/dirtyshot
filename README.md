@@ -1,8 +1,12 @@
 # DirtyShot
 
-A native, open-source screenshot and recording utility for macOS. Grab a region, mark it up, and drop the result into another app. DirtyShot lives in the menu bar and keeps your captures on your Mac.
+A native, open-source screenshot and recording utility for macOS. Grab a region, mark it up, and drop the result into another app. DirtyShot keeps your captures on your Mac. Click its framing mark in the menu bar or right-click the Dock icon to see the capture commands.
 
 [Try the interactive crop demo](https://dirtyshot.vercel.app) · [Build on a Mac](#build-on-a-mac) · [Report a bug](https://github.com/ringgroup/dirtyshot/issues)
+
+## Install
+
+On an Apple silicon Mac running macOS 15 or later, open [Releases](https://github.com/ringgroup/dirtyshot/releases). Open the DMG and drag DirtyShot to Applications, or unzip the app and move it there. Open the app from Applications. These previews are ad hoc signed and have no Apple notarization. If macOS blocks the download, [build from source](#build-on-a-mac).
 
 ## First capture
 
@@ -12,7 +16,7 @@ The thumbnail stays visible for nine seconds. Hover to keep it around. Drag the 
 
 | Action | Shortcut |
 | --- | --- |
-| Select an area | ⌥⌘4 |
+| Select an area | ⌥⌘4 by default, optionally ⇧⌘4 |
 | Select a window | ⌥⌘5 |
 | Capture the display under the pointer | ⌥⌘3 |
 | Copy text and QR or barcode contents | ⌥⌘2 |
@@ -20,6 +24,14 @@ The thumbnail stays visible for nine seconds. Hover to keep it around. Drag the 
 | Start or finish an MP4 recording | ⌥⌘7 |
 
 If another utility owns a shortcut, use the corresponding menu item. **Esc** cancels region selection. **Capture Last Area** repeats the last ordinary area shot.
+
+## Use Shift + Command + 4
+
+1. In DirtyShot, choose **Area Shortcut…** and turn on **Use ⇧⌘4 for area capture**. Check the active shortcut shown in the window.
+2. If macOS is using it, click **Open Keyboard Shortcuts…**. In **System Settings → Keyboard → Keyboard Shortcuts → Screenshots**, uncheck or reassign only the entry marked ⇧⌘4, usually **Save picture of selected area as a file**. Keep the separate Control shortcut for the clipboard.
+3. Click **Done** in System Settings. DirtyShot checks again while the setup window is open. You can also click **Check Again** to retry after freeing the shortcut in another app.
+
+DirtyShot remembers your choice. It keeps ⌥⌘4 available when possible until it can register ⇧⌘4. You can always choose **Capture Area** from its menu. To switch back, turn off the setting in DirtyShot, then re-enable any system shortcut you changed. Quitting DirtyShot releases the shortcut. DirtyShot never writes to your macOS shortcut preferences.
 
 ## Markup
 
@@ -42,7 +54,7 @@ make test
 make run
 ```
 
-`make zip` packages the native architecture in `.build/`. The default build is locally ad-hoc signed. It has no Apple Developer ID signature or notarization. macOS may block a downloaded build. Building from source is the recommended installation path.
+`make zip` packages the native architecture in `.build/`. Run `make dmg` for a drag-to-Applications disk image. The default build is locally ad-hoc signed. It has no Apple Developer ID signature or notarization. macOS may block a downloaded build. Building from source is the recommended installation path.
 
 ## Privacy and storage
 
@@ -53,6 +65,8 @@ DirtyShot uses ScreenCaptureKit, the macOS window picker, and Vision. No cloud s
 | Component | Responsibility |
 | --- | --- |
 | Core/lib.rs and Core/Bridge.h | Frame alignment, opaque covers, C interface and Rust unit tests |
+| Sources/AreaShortcut.swift and Sources/ShortcutSetup.swift | Shortcut selection, conflict detection and setup window |
+| Sources/Brand.swift | Shared Dock and menu-bar artwork |
 | Sources/Capture.swift | Display selection, screen capture, scrolling loop and MP4 recorder |
 | Sources/RecordingPhase.swift | Handles early and repeated stop requests during recording |
 | Sources/Pixels.swift | RGBA buffers, frame assembly, OCR, barcodes and recent images |
@@ -63,7 +77,7 @@ DirtyShot uses ScreenCaptureKit, the macOS window picker, and Vision. No cloud s
 
 ## Preview builds
 
-The Mac workflow tests changes and packages the app. Maintainers can publish a GitHub prerelease by changing the `PREVIEW` file on main to a new tag in the form `v0.1.0-alpha.1`. The preview workflow runs the tests and a menu startup check, verifies the extracted bundle, and attaches an Apple silicon ZIP and checksum file. Regular code pushes do not publish releases.
+The Mac workflow tests changes and packages the app. Maintainers can publish a GitHub prerelease by changing the `PREVIEW` file on main to a new tag in the form `v0.1.0-alpha.1`. The preview workflow runs the tests and a menu startup check, verifies the extracted bundle, and attaches an Apple silicon DMG, ZIP and checksum file. Regular code pushes do not publish releases.
 
 ## Status
 

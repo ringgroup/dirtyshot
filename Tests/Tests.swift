@@ -2,7 +2,8 @@ import AppKit
 
 @main
 enum Tests {
-    static func main() throws {
+    @MainActor static func main() throws {
+        try checkAreaShortcut()
         // Use deterministic synthetic pixels. Tests never ask for screen access.
         func image(_ top: Int) throws -> CGImage {
             let count = 128 * 160

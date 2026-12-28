@@ -9,7 +9,7 @@ jobs:
   package:
     if: github.repository == 'ringgroup/dirtyshot'
     runs-on: macos-latest
-    timeout-minutes: 15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -17,25 +17,26 @@ jobs:
       - name: Test and build the Apple silicon package
         run: |
           test "$(uname -m)" = arm64
-          make test zip
-          cp .build/DirtyShot-arm64.zip .
+          make test dmg
+          cp .build/DirtyShot-arm64.zip .build/DirtyShot-arm64.dmg .
           ditto -x -k DirtyShot-arm64.zip "$RUNNER_TEMP"
           codesign --verify --strict "$RUNNER_TEMP/DirtyShot.app"
           "$RUNNER_TEMP/DirtyShot.app/Contents/MacOS/DirtyShot" --smoke-test
-          shasum -a 256 DirtyShot-arm64.zip > SHA256SUMS
+          shasum -a 256 DirtyShot-arm64.zip DirtyShot-arm64.dmg > SHA256SUMS
           cp PREVIEW preview-version
       - uses: actions/upload-artifact@v4
         with:
           name: preview-assets
           path: |
             DirtyShot-arm64.zip
+            DirtyShot-arm64.dmg
             SHA256SUMS
             preview-version
           if-no-files-found: error
   release:
     needs: package
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: write
     steps:
@@ -50,6 +51,6 @@ jobs:
           tag="$(cat preview-version)"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]
           sha256sum --check SHA256SUMS
-          gh release create "$tag" DirtyShot-arm64.zip SHA256SUMS \
+          gh release create "$tag" DirtyShot-arm64.dmg DirtyShot-arm64.zip SHA256SUMS \
             --prerelease --target "$GITHUB_SHA" --title "DirtyShot $tag" \
-            --notes "Early preview for Apple silicon and macOS 15 or later. This app is ad hoc signed and has no Apple notarization. macOS may block downloaded builds. See the README for the source build and keyboard shortcuts. Live screen and audio capture need testing across Mac setups."
+            --notes "Apple silicon preview for macOS 15 or later. Open the DMG and drag DirtyShot to Applications. Choose Area Shortcut in DirtyShot to opt into Shift-Command-4. This app is ad hoc signed and has no Apple notarization. macOS may block downloaded builds. See the README for the source build and keyboard shortcuts. Live screen and audio capture need testing across Mac setups."

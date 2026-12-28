@@ -32,6 +32,9 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var hotKeys: [EventHotKeyRef] = []
     private var registered: Set<Mode> = []
+    private var handlerReady = false
+    private lazy var areaShortcut = AreaShortcut(handlerReady: { [weak self] in self?.handlerReady == true })
+    private lazy var setup = ShortcutSetup(shortcut: areaShortcut)
     private let picker = Picker()
     private var recent = Recent()
     private var preview: Preview?
@@ -49,7 +52,7 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
 
     static func main() {
         let app = NSApplication.shared
-        app.setActivationPolicy(.accessory)
+        app.setActivationPolicy(.regular)
         let delegate = DirtyShot()
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
@@ -61,19 +64,33 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             edit.addItem(withTitle: title, action: NSSelectorFromString(selector), keyEquivalent: key)
         }
         let bar = NSMenu()
-        bar.addItem(NSMenuItem())
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu(title: "DirtyShot")
+        bar.addItem(appItem)
+        appItem.submenu = appMenu
+        appMenu.addItem(withTitle: "About DirtyShot", action: #selector(about), keyEquivalent: "").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Area Shortcut…", action: #selector(openSetup), keyEquivalent: ",").target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Hide DirtyShot", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
+        appMenu.addItem(withTitle: "Quit DirtyShot", action: #selector(quit), keyEquivalent: "q").target = self
         let editItem = NSMenuItem()
         bar.addItem(editItem)
         editItem.submenu = edit
         NSApp.mainMenu = bar
-        status.button?.image = symbol("viewfinder.circle.fill", "DirtyShot")
+        status.button?.image = DirtyShotBrand.menuIcon()
         status.button?.toolTip = "DirtyShot"
         let menu = NSMenu()
         menu.delegate = self
         status.menu = menu
         installShortcuts()
         if CommandLine.arguments.contains("--smoke-test") {
+            precondition(NSApp.activationPolicy() == .regular)
+            precondition(status.button?.image?.isTemplate == true)
+            precondition(Bundle.main.url(forResource: "DirtyShot", withExtension: "icns") != nil)
+            precondition(applicationDockMenu(NSApp)?.items.contains { $0.title == "Capture Area" } == true)
             menuNeedsUpdate(menu)
+            precondition(menu.items.contains { $0.title == "Area Shortcut…" })
             print("DirtyShot menu ready (\(menu.items.count) items)")
             NSApp.terminate(nil)
         } else if !UserDefaults.standard.bool(forKey: "shownWelcome") {
@@ -89,15 +106,25 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             var id = EventHotKeyID()
             let result = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                                            nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
-            guard result == noErr, id.signature == 0x44534854, let mode = Mode(rawValue: Int(id.id)) else {
+            guard result == noErr, id.signature == 0x44534854 else {
                 return OSStatus(eventNotHandledErr)
             }
-            DispatchQueue.main.async { (NSApp.delegate as? DirtyShot)?.begin(mode) }
+            let code = id.id
+            DispatchQueue.main.async {
+                guard let app = NSApp.delegate as? DirtyShot else { return }
+                if let key = AreaShortcut.Key(rawValue: code) {
+                    if app.areaShortcut.accepts(key) { app.begin(.area) }
+                } else if let mode = Mode(rawValue: Int(code)) {
+                    app.begin(mode)
+                }
+            }
             return noErr
         }
-        guard InstallEventHandler(GetApplicationEventTarget(), callback, 1, &type, nil, nil) == noErr else { return }
+        handlerReady = InstallEventHandler(GetApplicationEventTarget(), callback, 1, &type, nil, nil) == noErr
+        areaShortcut.refresh()
+        guard handlerReady else { return }
         let codes = [kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7]
-        for mode in Mode.allCases {
+        for mode in Mode.allCases where mode != .area {
             var ref: EventHotKeyRef?
             let id = EventHotKeyID(signature: 0x44534854, id: UInt32(mode.rawValue))
             let err = RegisterEventHotKey(UInt32(codes[mode.rawValue-2]), UInt32(cmdKey | optionKey), id,
@@ -106,7 +133,31 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         }
     }
 
-    func menuNeedsUpdate(_ menu: NSMenu) {
+    func applicationWillTerminate(_ notification: Notification) {
+        areaShortcut.shutdown()
+        for key in hotKeys { UnregisterEventHotKey(key) }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        if handlerReady { areaShortcut.refresh() }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if flag { return true }
+        DispatchQueue.main.async { [weak self] in self?.status.button?.performClick(nil) }
+        return false
+    }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        populate(menu, dock: true)
+        return menu
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) { populate(menu, dock: false) }
+
+    private func populate(_ menu: NSMenu, dock: Bool) {
+        areaShortcut.refresh()
         menu.removeAllItems()
         func add(_ name: String, _ icon: String, _ selector: Selector, _ tag: Int = 0) -> NSMenuItem {
             let item = NSMenuItem(title: name, action: selector, keyEquivalent: "")
@@ -116,7 +167,7 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             menu.addItem(item)
             return item
         }
-        menu.addItem(.sectionHeader(title: "DirtyShot"))
+        if !dock { menu.addItem(.sectionHeader(title: "DirtyShot")) }
         if scroll != nil || movie != nil {
             _ = add("Finish Capture", "stop.fill", #selector(stop))
         } else if busy {
@@ -124,7 +175,10 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         } else {
             for mode in [Mode.area, .window, .display, .text, .scroll, .movie] {
                 let item = add(mode.title, mode.icon, #selector(capture(_:)), mode.rawValue)
-                if registered.contains(mode) {
+                if mode == .area, let key = areaShortcut.active, areaShortcut.issue != .releaseFailed {
+                    item.keyEquivalent = "4"
+                    item.keyEquivalentModifierMask = key.modifiers
+                } else if registered.contains(mode) {
                     item.keyEquivalent = "\(mode.rawValue)"
                     item.keyEquivalentModifierMask = [.option, .command]
                 }
@@ -132,6 +186,8 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             if previous != nil { _ = add("Capture Last Area", "arrow.clockwise", #selector(again)) }
             menu.addItem(.separator())
             _ = add("Open Image…", "folder", #selector(openFile))
+            let icon = areaShortcut.issue == nil ? "keyboard" : "exclamationmark.triangle"
+            _ = add("Area Shortcut…", icon, #selector(openSetup))
             let audio = add("Include System Audio", "speaker.wave.2", #selector(toggleAudio))
             audio.state = systemAudio ? .on : .off
         }
@@ -153,10 +209,12 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         }
         if !pins.isEmpty { _ = add("Close All Pins", "pin.slash", #selector(closePins)) }
         menu.addItem(.separator())
+        if dock { return }
         _ = add("About DirtyShot", "info.circle", #selector(about))
         _ = add("Quit DirtyShot", "power", #selector(quit))
     }
 
+    @objc private func openSetup() { setup.present() }
     @objc private func noOp() {}
     @objc private func capture(_ item: NSMenuItem) { if let mode = Mode(rawValue: item.tag) { begin(mode) } }
     @objc private func toggleAudio() { systemAudio.toggle() }
@@ -168,8 +226,10 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func about() {
         let alert = NSAlert()
-        alert.messageText = "DirtyShot   0.1.0"
-        alert.informativeText = "Native Mac capture by Ring Labs.\n\nUse ⌥⌘4 to select an area. Drag from a preview to share, or double-click to edit. Recent images stay in memory until cleared or you quit.\n\nFor scrolling shots, exclude fixed toolbars and scroll down slowly. Press ⌥⌘6 again to finish."
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+        alert.messageText = "DirtyShot   \(version)"
+        let command = areaShortcut.active?.label ?? "Capture Area in the menu"
+        alert.informativeText = "Native Mac capture by Ring Labs.\n\nUse \(command) to select an area. Drag from a preview to share, or double-click to edit. Recent images stay in memory until cleared or you quit.\n\nFor scrolling shots, exclude fixed toolbars and scroll down slowly. Press ⌥⌘6 again to finish."
         alert.addButton(withTitle: "OK")
         alert.addButton(withTitle: "GitHub")
         if alert.runModal() == .alertSecondButtonReturn {
