@@ -58,7 +58,7 @@ $(ARCHIVE): $(BIN) Info.plist .build/DirtyShot.icns LICENSE
 test: $(LIB) | .build/compat.yaml
 	rustc $(RUST_FLAGS) --test Core/lib.rs -o .build/core-tests
 	.build/core-tests
-	swiftc $(SWIFT_FLAGS) Sources/Pixels.swift Sources/Markup.swift Tests/Tests.swift $(LIB) -o .build/native-tests
+	swiftc $(SWIFT_FLAGS) Sources/Pixels.swift Sources/Markup.swift Sources/RecordingPhase.swift Tests/Tests.swift $(LIB) -o .build/native-tests
 	.build/native-tests
 
 run: all

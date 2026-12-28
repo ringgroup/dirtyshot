@@ -178,7 +178,7 @@ final class Recorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
     private var output: SCRecordingOutput?
     private var complete: ((Result<URL, Error>) -> Void)?
     private var destination: URL?
-    private var stopping = false
+    private var phase = RecordingPhase.starting
 
     func start(_ region: Region, at destination: URL, audio: Bool,
                completion: @escaping (Result<URL, Error>) -> Void) async {
@@ -198,20 +198,24 @@ final class Recorder: NSObject, SCRecordingOutputDelegate, SCStreamDelegate {
             stream = capture
             try capture.addRecordingOutput(recording)
             try await capture.startCapture()
-            if stopping { stop() }
+            if phase.didStart() { stopStream() }
         } catch { end(.failure(error)) }
     }
 
     func stop() {
-        stopping = true
-        guard let stream else { return }
+        if phase.requestStop() { stopStream() }
+    }
+
+    private func stopStream() {
         Task {
+            guard phase == .stopping, let stream else { return }
             do { try await stream.stopCapture() }
             catch { end(.failure(error)) }
         }
     }
 
     private func end(_ result: Result<URL, Error>) {
+        guard phase.finish() else { return }
         let finish = complete
         complete = nil
         stream = nil

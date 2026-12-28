@@ -54,11 +54,12 @@ DirtyShot uses ScreenCaptureKit, the macOS window picker, and Vision. No cloud s
 | --- | --- |
 | Core/lib.rs and Core/Bridge.h | Frame alignment, opaque covers, C interface and Rust unit tests |
 | Sources/Capture.swift | Display selection, screen capture, scrolling loop and MP4 recorder |
+| Sources/RecordingPhase.swift | Handles early and repeated stop requests during recording |
 | Sources/Pixels.swift | RGBA buffers, frame assembly, OCR, barcodes and recent images |
 | Sources/Markup.swift | Native drawing, undo, crop and export |
 | Sources/Overlay.swift | Hover, drag, floating previews and pins |
 | Sources/App.swift | Menu, permissions, routing, shortcuts and save panels |
-| Tests/Tests.swift | Synthetic frame, redaction, crop, PNG, drawing and history checks |
+| Tests/Tests.swift | Recording transitions, synthetic frames, redaction, crop, PNG, drawing and history checks |
 
 ## Preview builds
 

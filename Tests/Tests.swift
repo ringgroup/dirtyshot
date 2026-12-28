@@ -18,6 +18,26 @@ enum Tests {
                            bytesPerRow: 512, space: Pixels.colorSpace, bitmapInfo: CGBitmapInfo(rawValue: Pixels.info),
                            provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)!
         }
+        var quick = RecordingPhase.starting
+        precondition(!quick.requestStop())
+        precondition(!quick.requestStop())
+        precondition(quick.didStart())
+        precondition(!quick.requestStop() && quick.finish())
+        print("PASS   stop during startup is deferred and delivered once")
+
+        var normal = RecordingPhase.starting
+        precondition(!normal.didStart())
+        precondition(normal.requestStop())
+        precondition(!normal.requestStop())
+        precondition(normal.finish())
+        precondition(!normal.finish() && !normal.requestStop())
+        print("PASS   double stop and duplicate recording callbacks")
+
+        var failed = RecordingPhase.starting
+        precondition(!failed.requestStop() && failed.finish())
+        precondition(!failed.didStart() && !failed.requestStop() && !failed.finish())
+        print("PASS   failed startup ignores late callbacks")
+
         let origin = try image(0)
         let first = try Pixels(origin)
         let next = try Pixels(image(37))
