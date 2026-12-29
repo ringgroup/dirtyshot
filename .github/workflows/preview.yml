@@ -8,7 +8,7 @@ permissions:
 jobs:
   package:
     if: github.repository == 'ringgroup/dirtyshot'
-    runs-on: macos-latest
+    runs-on: macos-15
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -51,6 +51,10 @@ jobs:
           tag="$(cat preview-version)"
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-alpha\.[0-9]+$ ]]
           sha256sum --check SHA256SUMS
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "The preview for $tag has already been published."
+            exit 0
+          fi
           gh release create "$tag" DirtyShot-arm64.dmg DirtyShot-arm64.zip SHA256SUMS \
             --prerelease --target "$GITHUB_SHA" --title "DirtyShot $tag" \
-            --notes "Apple silicon preview for macOS 15 or later. Open the DMG and drag DirtyShot to Applications. Choose Area Shortcut in DirtyShot to opt into Shift-Command-4. This app is ad hoc signed and has no Apple notarization. macOS may block downloaded builds. See the README for the source build and keyboard shortcuts. Live screen and audio capture need testing across Mac setups."
+            --notes "Apple silicon preview for macOS 15 or later. Open the DMG and drag DirtyShot to Applications. Choose Check Screen Recording in the menu to verify access without taking a screenshot. If permission is already on but capture is blocked, see the install help at https://dirtyshot.ringlabs.dev/#install. This app is ad hoc signed and has no Apple notarization. macOS may block downloaded builds. See the README for the source build and keyboard shortcuts."
