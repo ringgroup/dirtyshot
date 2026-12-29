@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/downloads/DirtyShot-arm64.dmg", "destination": "/api/download" }
+  ]
+}

@@ -24,7 +24,7 @@ nav{font-size:14px;font-weight:510;gap:32px}
 nav a:hover,footer a:hover,.how:hover{color:var(--fire)}
 .hero{min-height:calc(100svh - 1px);display:grid;grid-template-columns:47% 53%;position:relative;align-items:center;padding:120px 0 86px;overflow:hidden}
 .copy{position:relative;z-index:1;margin-left:var(--margin);pointer-events:none}
-.copy a,.copy button{pointer-events:auto}
+.copy a,.copy button,.install{pointer-events:auto}
 .eyebrow,.meta,.try,.status,footer{font:12px/1.45 var(--mono);color:var(--dim)}
 .eyebrow,.try{text-transform:uppercase;letter-spacing:.11em}
 .eyebrow:before{content:"";width:7px;height:7px;display:inline-block;border-radius:50%;background:var(--fire);margin:0 10px 2px 0}
@@ -35,6 +35,16 @@ h1{margin:18px 0 25px;font-size:clamp(74px,9.4vw,206px);line-height:.99;letter-s
 .cta:hover{background:white;transform:translateY(-2px)}
 .how{gap:8px;font-size:15px;font-weight:520}
 .meta{margin-top:17px;font-size:11px;letter-spacing:.005em}
+.install{max-width:26rem;margin-top:10px;font-size:14px;letter-spacing:-.01em;line-height:1.55;color:var(--dim)}
+.install summary{display:flex;width:max-content;align-items:center;gap:8px;padding:8px 0;list-style:none;cursor:pointer;user-select:none;font-weight:530}
+.install summary::-webkit-details-marker{display:none}
+.install summary span{color:var(--fire);font-size:19px;font-weight:400;line-height:1;transition:transform .18s ease}
+.install[open] summary span{transform:rotate(45deg)}
+.install summary:hover,.install[open] summary,.install strong{color:var(--light)}
+.install summary:focus-visible{outline:2px solid var(--fire);outline-offset:4px;border-radius:4px}
+.install p{margin:7px 0 13px}
+.install strong{font-weight:590}
+.install p a{color:var(--light);text-decoration:underline;text-underline-offset:3px}
 .scene{position:absolute;inset:0 0 0 40%;isolation:isolate;overflow:hidden;user-select:none}
 #surface{width:100%;height:100%;display:block;touch-action:pan-y}
 .scene:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#101110 0%,transparent 26%),linear-gradient(180deg,#101110 0%,transparent 17%,transparent 80%,#101110 100%);z-index:1}
@@ -86,10 +96,17 @@ header{height:72px}nav{gap:18px}nav a:first-child{display:none}
    <h1>DirtyShot</h1>
    <p class="lede">Grab a screenshot. Mark it up, pin it, or drag it straight into your work.</p>
    <div class="actions">
-    <a class="cta" id="download" href="https://github.com/ringgroup/dirtyshot/releases"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download for Mac</span></a>
+    <a class="cta" id="download" href="/downloads/DirtyShot-arm64.dmg" download="DirtyShot-arm64.dmg"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg><span>Download for Mac</span></a>
     <a class="how" href="https://github.com/ringgroup/dirtyshot#build-on-a-mac">Build on a Mac ↗</a>
    </div>
-   <div class="meta" id="version">macOS 15+ &nbsp; · &nbsp; Apple silicon &nbsp; · &nbsp; MIT</div>
+   <div class="meta" id="version">macOS 15+ &nbsp; · &nbsp; Apple silicon &nbsp; · &nbsp; DMG</div>
+   <details class="install" id="install">
+    <summary>Install help <span aria-hidden="true">+</span></summary>
+    <p>Open <strong>DirtyShot-arm64.dmg</strong>. Drag <strong>DirtyShot</strong> into <strong>Applications</strong>, then open it from there.</p>
+    <p>If macOS says it can’t verify DirtyShot, click <strong>Done</strong>. Apple hasn’t notarized this preview.</p>
+    <p>Only if you trust this download, open <strong>System Settings → Privacy &amp; Security</strong>. Under <strong>Security</strong>, find DirtyShot, click <strong>Open Anyway</strong>, and confirm. <a href="https://support.apple.com/en-us/102445" target="_blank" rel="noopener">Apple’s guide ↗</a></p>
+    <p>Press <strong>⌥⌘4</strong> for your first capture. Allow DirtyShot under <strong>Privacy &amp; Security → Screen &amp; System Audio Recording</strong> and reopen the app if prompted.</p>
+   </details>
   </div>
   <div class="scene" aria-label="Interactive illustration of a screenshot selection">
    <canvas id="surface" aria-hidden="true"></canvas>
@@ -111,7 +128,7 @@ header{height:72px}nav{gap:18px}nav a:first-child{display:none}
    <p>Open DirtyShot in the menu bar or right-click its Dock icon. Hold the pointer over a preview to keep it around. Double-click to edit.</p>
    <p>Prefer ⇧⌘4? Choose <strong>Area Shortcut…</strong> in DirtyShot 0.1.1 or later to set it up.</p>
    <p>Recognition runs on your Mac. Up to eight recent shots stay in memory until you clear them or quit.</p>
-   <p>Preview builds are ad hoc signed. macOS may block a downloaded copy. You can also <a style="text-decoration:underline;text-underline-offset:3px" href="https://github.com/ringgroup/dirtyshot#build-on-a-mac">build it from source</a>.</p>
+   <p>Need help opening the app? <a style="text-decoration:underline;text-underline-offset:3px" href="#install">Install help</a></p>
   </div>
   <dl>
    <div><dt>Capture area</dt><dd><kbd>⌥</kbd><kbd>⌘</kbd><kbd>4</kbd></dd></div>
@@ -126,6 +143,17 @@ header{height:72px}nav{gap:18px}nav a:first-child{display:none}
 <footer><span>© 2026 Ring Labs</span><a href="https://github.com/ringgroup/dirtyshot/issues">Report an issue ↗</a><a href="https://github.com/ringgroup/dirtyshot/blob/main/LICENSE">MIT License ↗</a></footer>
 <script>
 const find=id=>document.getElementById(id);
+function revealInstallHelp(){
+ if(location.hash==="#install"){
+  find("install").open=true;
+  find("install").scrollIntoView({block:"center"});
+ }
+}
+window.addEventListener("hashchange",revealInstallHelp);
+find("install").addEventListener("toggle",()=>{
+ if(!find("install").open && location.hash==="#install")history.replaceState(null,"",location.pathname+location.search)
+});
+revealInstallHelp();
 const canvas=find("surface"), frame=find("frame"), caption=document.querySelector(".try");
 const ctx=canvas.getContext("2d"), hint=caption.textContent;
 let start, timer;
