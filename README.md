@@ -10,7 +10,7 @@ On an Apple silicon Mac running macOS 15 or later, open [Releases](https://githu
 
 ## First capture
 
-Press **Option + Command + 4** and drag across one display. The first capture may ask for Screen & System Audio Recording access. After changing that setting, relaunch DirtyShot if macOS requests it. To try editing without screen access, select **Open Image** in the menu bar.
+Press **Option + Command + 4** and drag across one display. The first capture may ask for Screen & System Audio Recording access. After changing that setting, quit and reopen DirtyShot from Applications. In 0.1.2 and later, **Check Screen Recording…** checks whether macOS shares your display with this copy without taking a screenshot. To try editing without screen access, select **Open Image** in the menu bar.
 
 The thumbnail stays visible for nine seconds. Hover to keep it around. Drag the picture into another app that accepts image data. Double-click to edit. Use the controls to copy, save, read text, pin, or discard it.
 
@@ -24,6 +24,10 @@ The thumbnail stays visible for nine seconds. Hover to keep it around. Drag the 
 | Start or finish an MP4 recording | ⌥⌘7 |
 
 If another utility owns a shortcut, use the corresponding menu item. **Esc** cancels region selection. **Capture Last Area** repeats the last ordinary area shot.
+
+### If screen recording is already on
+
+Quit DirtyShot, saving any recent shots you need first. In **System Settings → Privacy & Security → Screen & System Audio Recording**, select only DirtyShot and click **−**. Use **+** to choose **DirtyShot** from **Applications**, allow access, then reopen that copy. Preview builds are ad hoc signed, so an update may need a fresh grant.
 
 ## Use Shift + Command + 4
 

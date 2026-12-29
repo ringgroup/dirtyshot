@@ -91,6 +91,7 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             precondition(applicationDockMenu(NSApp)?.items.contains { $0.title == "Capture Area" } == true)
             menuNeedsUpdate(menu)
             precondition(menu.items.contains { $0.title == "Area Shortcut…" })
+            precondition(menu.items.contains { $0.title == "Check Screen Recording…" })
             print("DirtyShot menu ready (\(menu.items.count) items)")
             NSApp.terminate(nil)
         } else if !UserDefaults.standard.bool(forKey: "shownWelcome") {
@@ -188,6 +189,7 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             _ = add("Open Image…", "folder", #selector(openFile))
             let icon = areaShortcut.issue == nil ? "keyboard" : "exclamationmark.triangle"
             _ = add("Area Shortcut…", icon, #selector(openSetup))
+            _ = add("Check Screen Recording…", "checkmark.shield", #selector(checkScreenRecording))
             let audio = add("Include System Audio", "speaker.wave.2", #selector(toggleAudio))
             audio.state = systemAudio ? .on : .off
         }
@@ -249,26 +251,47 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         show(image)
     }
     @objc private func again() {
-        guard !busy, let previous, permitted() else { return }
+        guard !busy, let previous else { return }
         busy = true
         dismiss()
         run(previous, mode: .area)
     }
-    private func permitted() -> Bool {
-        if CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() { return true }
+    // Ask macOS on demand. This checks visible displays without saving any pixels.
+    @objc private func checkScreenRecording() {
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await CaptureAccess.checkDisplays()
+                let prompt = NSAlert()
+                prompt.messageText = "Screen recording access is on"
+                prompt.informativeText = "macOS can share your display with this copy of DirtyShot. Choose Capture Area from the menu to try it."
+                NSApp.activate(ignoringOtherApps: true)
+                prompt.runModal()
+            } catch { report(error) }
+        }
+    }
+    private func showCapturePermissionHelp() {
         let prompt = NSAlert()
         prompt.messageText = "Allow screen capture for DirtyShot"
-        prompt.informativeText = "Enable DirtyShot under Privacy & Security → Screen & System Audio Recording, then reopen the app. You can also open an image without granting access."
+        prompt.informativeText = """
+        In System Settings → Privacy & Security → Screen & System Audio Recording, turn on DirtyShot. Quit DirtyShot and reopen it from Applications.
+
+        Already on? If reopening didn't help, quit DirtyShot, remove only DirtyShot from that list, then add it again from Applications and turn it on. Reopen DirtyShot and try again.
+        """
         prompt.addButton(withTitle: "Open Settings")
         prompt.addButton(withTitle: "Cancel")
+        NSApp.activate(ignoringOtherApps: true)
         if prompt.runModal() == .alertFirstButtonReturn {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!)
         }
-        return false
     }
     private func begin(_ mode: Mode) {
         if (mode == .movie && movie != nil) || (mode == .scroll && scroll != nil) { stop(); return }
-        guard !busy, permitted() else { return }
+        // Region.source asks ScreenCaptureKit directly. A separate Core Graphics
+        // preflight can be stale and must not stop an actual capture request.
+        guard !busy else { return }
         busy = true
         dismiss()
         lastScreen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
@@ -277,7 +300,18 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
             case .display:
                 guard let screen = lastScreen, let region = Region(screen: screen) else { busy = false; return }
                 run(region, mode: mode)
-            case .window: windowShot()
+            case .window:
+                // The system window picker does not go through Region.source.
+                // Check access here so user cancellation can stay silent.
+                Task {
+                    do {
+                        try await CaptureAccess.checkDisplays()
+                        windowShot()
+                    } catch {
+                        defer { busy = false }
+                        report(error)
+                    }
+                }
             default:
                 let message = mode == .scroll ? "Select scrolling content without fixed headers" : mode.title
                 picker.select(message) { [weak self] region in
@@ -470,6 +504,7 @@ final class DirtyShot: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindow
         }
     }
     private func report(_ error: Error) {
+        if CaptureAccess.wasDenied(error) { showCapturePermissionHelp(); return }
         let alert = NSAlert()
         alert.messageText = "DirtyShot"
         alert.informativeText = error.localizedDescription

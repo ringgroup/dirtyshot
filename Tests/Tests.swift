@@ -1,9 +1,19 @@
 import AppKit
+import ScreenCaptureKit
 
 @main
 enum Tests {
     @MainActor static func main() throws {
         try checkAreaShortcut()
+        let declined = NSError(domain: SCStreamErrorDomain, code: SCStreamError.Code.userDeclined.rawValue)
+        precondition(CaptureAccess.wasDenied(declined))
+        precondition(CaptureAccess.wasDenied(NSError(domain: "wrapper", code: 1,
+                                                     userInfo: [NSUnderlyingErrorKey: declined])))
+        precondition(!CaptureAccess.wasDenied(NSError(domain: "unrelated", code: declined.code)))
+        precondition(!CaptureAccess.wasDenied(NSError(domain: SCStreamErrorDomain,
+                                                      code: SCStreamError.Code.userStopped.rawValue)))
+        print("PASS   capture permission help only for ScreenCaptureKit denials")
+
         // Use deterministic synthetic pixels. Tests never ask for screen access.
         func image(_ top: Int) throws -> CGImage {
             let count = 128 * 160
